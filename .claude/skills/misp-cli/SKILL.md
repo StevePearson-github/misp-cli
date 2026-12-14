@@ -12,6 +12,7 @@ This skill provides the authoritative command reference for `misp-cli`. When hel
 3. **Remind users of output format flags** (`--json`, `--table`/`-t`, `--csv`) when they ask about output or piping.
 4. **Use `--profile NAME`** when the user has multiple MISP instances configured.
 5. **Use `--debug`** to show API call details when troubleshooting connectivity or auth issues.
+6. **If `events list --tag` is slow** (more than ~30s) or the tag is heavily used, retry with `--event-tags-only` when the tag is applied at event level. Don't use it for wildcard/negated tags or when attribute-level tag matches matter; say which mode was used when reporting counts.
 
 ---
 
@@ -108,6 +109,7 @@ misp-cli events list --org "ACME Corp"
 misp-cli events list --from 2024-01-01 --to 2024-03-19
 misp-cli events list --last 7d                   # Relative time (5d, 12h, 30m)
 misp-cli events list --tag "threat-report"
+misp-cli events list --tag "threat-report" --event-tags-only  # Fast: event-level tags only (no attribute tags, % or !)
 misp-cli events list --count                     # Print count only
 misp-cli events list --minimal                   # Minimal fields
 
