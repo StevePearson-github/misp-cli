@@ -235,8 +235,8 @@ class TestEditFeed:
         mock_app, mock_config, mock_client = setup_mock_app()
 
         with patch("misp_cli.cli.app.get_app", return_value=mock_app):
-            from click.exceptions import Exit as ClickExit
-            with pytest.raises((SystemExit, ClickExit)):
+            import typer
+            with pytest.raises((SystemExit, typer.Exit)):
                 edit_feed(
                     feed_id=1,
                     name=None,
