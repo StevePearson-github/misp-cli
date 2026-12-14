@@ -212,9 +212,9 @@ class TestOrganisationsCommands:
         mock_app, mock_config, mock_client = setup_mock_app()
 
         with patch("misp_cli.cli.app.get_app", return_value=mock_app):
-            # typer.Exit raises click.exceptions.Exit, not SystemExit
-            from click.exceptions import Exit
-            with pytest.raises(Exit) as exc_info:
+            # typer.Exit is raised directly (not a click Exit subclass in typer >= 0.29)
+            import typer
+            with pytest.raises(typer.Exit) as exc_info:
                 edit_organisation(
                     organisation_id="1",
                     name=None,
@@ -259,8 +259,8 @@ class TestOrganisationsCommands:
         mock_client.delete_sync.return_value = mock_response
 
         with patch("misp_cli.cli.app.get_app", return_value=mock_app):
-            from click.exceptions import Exit
-            with pytest.raises(Exit) as exc_info:
+            import typer
+            with pytest.raises(typer.Exit) as exc_info:
                 delete_organisation(organisation_id="1", force=True, json_output=False)
             
             assert exc_info.value.exit_code == 1

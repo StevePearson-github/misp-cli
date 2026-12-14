@@ -162,8 +162,8 @@ class TestImportDecayingModel:
         mock_app, mock_config, mock_client = setup_mock_app()
 
         with patch("misp_cli.cli.app.get_app", return_value=mock_app):
-            from click.exceptions import Exit as ClickExit
-            with pytest.raises((SystemExit, ClickExit)):
+            import typer
+            with pytest.raises((SystemExit, typer.Exit)):
                 import_decaying_model(model_file="/nonexistent/file.json", json_output=True)
 
     def test_import_decaying_model_invalid_json(self):
@@ -179,8 +179,8 @@ class TestImportDecayingModel:
 
         try:
             with patch("misp_cli.cli.app.get_app", return_value=mock_app):
-                from click.exceptions import Exit as ClickExit
-                with pytest.raises((SystemExit, ClickExit)):
+                import typer
+                with pytest.raises((SystemExit, typer.Exit)):
                     import_decaying_model(model_file=temp_file, json_output=True)
         finally:
             os.unlink(temp_file)
