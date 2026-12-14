@@ -192,3 +192,73 @@ class TestEventsCommands:
             call_args = mock_client.post_sync.call_args
             assert call_args[0][0] == "/events/restSearch"
             assert call_args[1]["data"]["org"] == "ACME Corp"
+
+
+class TestEventsListTagFilter:
+    """Tests for the --tag and --event-tags-only filters."""
+
+    TAG = 'org:source="example"'
+
+    def _invoke(self, args, response=None):
+        from typer.testing import CliRunner
+
+        mock_client = MagicMock()
+        mock_client.post_sync.return_value = response or {"response": []}
+        mock_app = MagicMock()
+        mock_app.profile.output_format = "json"
+        mock_app.client = mock_client
+
+        with patch("misp_cli.cli.app.get_app", return_value=mock_app):
+            result = CliRunner().invoke(events_app, args)
+        return result, mock_client
+
+    def _body(self, client):
+        client.post_sync.assert_called_once()
+        args, kwargs = client.post_sync.call_args
+        assert args[0] == "/events/restSearch"
+        return kwargs["data"]
+
+    def test_list_tag_default_sends_plain_tag(self):
+        result, client = self._invoke(["list", "--tag", self.TAG, "--json"])
+        assert result.exit_code == 0, result.output
+        body = self._body(client)
+        assert body["tag"] == self.TAG
+        assert "tags" not in body
+
+    def test_list_tag_count_default_sends_plain_tag(self):
+        result, client = self._invoke(["list", "--tag", self.TAG, "--count"], {"count": 3})
+        assert result.exit_code == 0, result.output
+        body = self._body(client)
+        assert body["returnFormat"] == "count"
+        assert body["tag"] == self.TAG
+        assert "tags" not in body
+
+    def test_list_event_tags_only_sends_tags_and(self):
+        result, client = self._invoke(["list", "--tag", self.TAG, "--event-tags-only", "--json"])
+        assert result.exit_code == 0, result.output
+        body = self._body(client)
+        assert body["tags"] == {"AND": [self.TAG]}
+        assert "tag" not in body
+
+    def test_list_event_tags_only_count_sends_tags_and(self):
+        result, client = self._invoke(
+            ["list", "--tag", self.TAG, "--event-tags-only", "--count"], {"count": 3}
+        )
+        assert result.exit_code == 0, result.output
+        body = self._body(client)
+        assert body["returnFormat"] == "count"
+        assert body["tags"] == {"AND": [self.TAG]}
+        assert "tag" not in body
+
+    def test_event_tags_only_without_tag_errors(self):
+        result, client = self._invoke(["list", "--event-tags-only"])
+        assert result.exit_code == 1
+        assert "requires --tag" in result.output
+        client.post_sync.assert_not_called()
+
+    def test_event_tags_only_rejects_unsupported_tags(self):
+        for bad in ("!tlp:white", "tlp:%", "a&&b", "a||b"):
+            result, client = self._invoke(["list", "--tag", bad, "--event-tags-only"])
+            assert result.exit_code == 1, bad
+            assert "does not support" in result.output
+            client.post_sync.assert_not_called()

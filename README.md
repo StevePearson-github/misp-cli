@@ -370,6 +370,12 @@ misp-cli events list --limit 50 --page 1
 # List events from a specific organization
 misp-cli events list --org "ACME Corp"
 
+# List events with a given tag
+misp-cli events list --tag "threat-report"
+
+# Same, but match event-level tags only (much faster on large instances)
+misp-cli events list --tag "threat-report" --event-tags-only
+
 # Search for events
 misp-cli events search "ransomware"
 
@@ -394,6 +400,22 @@ misp-cli events publish 1234
 # List attributes for an event
 misp-cli events attributes 1234 --table
 ```
+
+#### Fast tag filtering with `--event-tags-only`
+
+By default, `events list --tag X` sends a plain tag filter, which MISP matches against
+event-level and attribute-level tags and which supports `%` wildcards and `!` negation.
+On large instances this can be very slow when the tag is applied to many attributes.
+
+`--event-tags-only` sends the tag as a `{"AND": [tag]}` complex query instead, which matches
+event-level tags only. It is often much faster (minutes down to seconds on heavily used tags).
+
+- Use it when the tag is applied at event level, as with most source or classification tags
+  set by ingestion pipelines.
+- Do not use it when the tag may only exist on attributes, or when you need `%` wildcards or
+  `!` negation. These are rejected with an error (`!`, `%`, `&&`, `||`), and attribute-only
+  tags will return fewer events than plain `--tag`.
+- Results can therefore differ from plain `--tag`. It requires `--tag`.
 
 ### Attribute Operations
 

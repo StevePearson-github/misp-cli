@@ -90,6 +90,18 @@ def _print_table(data: list[dict], columns: list[str] | None = None) -> None:
     console.print(table)
 
 
+def _apply_tag_filter(data: dict[str, Any], tag: str, event_tags_only: bool) -> None:
+    """Add the tag filter to a restSearch body.
+
+    The default plain "tag" form also matches attribute-level tags, wildcards and negation.
+    With event_tags_only, use the much faster "tags" AND complex query (event-level tags only).
+    """
+    if event_tags_only is True:
+        data["tags"] = {"AND": [tag]}
+    else:
+        data["tag"] = tag
+
+
 @events_app.command("list")
 def list_events(
     limit: int = typer.Option(50, "-l", "--limit", help="Maximum number of events"),
@@ -117,6 +129,14 @@ def list_events(
     format_option: str | None = typer.Option(
         None, "--format", help="Output format (json, table, csv)"
     ),
+    event_tags_only: bool = typer.Option(
+        False,
+        "--event-tags-only",
+        help=(
+            "Match --tag against event-level tags only (much faster on large instances; "
+            "ignores attribute-level tags, wildcards (%) and ! negation)"
+        ),
+    ),
     quiet: bool = typer.Option(False, "-q", "--quiet", help="Suppress non-essential output"),
     minimal: bool = typer.Option(False, "--minimal", help="Return minimal event data"),
     count: bool = typer.Option(False, "-c", "--count", help="Return only the count of events"),
@@ -131,10 +151,23 @@ def list_events(
         misp-cli events list --from 2024-01-01 --to 2024-03-19
         misp-cli events list --last 7d
         misp-cli events list --tag "threat-report"
+        misp-cli events list --tag "threat-report" --event-tags-only
         misp-cli events list --json
         misp-cli events list --count
     """
     from misp_cli.cli.app import get_app
+
+    if event_tags_only is True:
+        if not tag:
+            typer.echo("Error: --event-tags-only requires --tag", err=True)
+            raise typer.Exit(1)
+        if tag.startswith("!") or any(tok in tag for tok in ("%", "&&", "||")):
+            typer.echo(
+                "Error: --event-tags-only does not support tags starting with '!' "
+                "or containing '%', '&&' or '||'",
+                err=True,
+            )
+            raise typer.Exit(1)
 
     app = get_app()
     config = app.profile
@@ -156,7 +189,7 @@ def list_events(
         if date:
             count_data["date"] = date
         if tag:
-            count_data["tag"] = tag
+            _apply_tag_filter(count_data, tag, event_tags_only is True)
         count_response = client.post_sync("/events/restSearch", data=count_data)
         total_count = count_response.get("count", count_response.get("data", 0))
         if json_output or format_option == "json":
@@ -210,7 +243,7 @@ def list_events(
         if publish_timestamp:
             data["publish_timestamp"] = publish_timestamp
         if tag:
-            data["tag"] = tag
+            _apply_tag_filter(data, tag, event_tags_only is True)
 
         response = client.post_sync("/events/restSearch", data=data)
     else:
